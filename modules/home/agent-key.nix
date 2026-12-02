@@ -26,17 +26,14 @@ let
   state = "${config.home.homeDirectory}/.local/state/agent-key";
   socket = "${state}/agent.sock";
 
-  # On NixOS `op` has to be the system's setgid wrapper for the desktop app to
-  # unlock it, so it comes from PATH there. The Mac has no `op` of its own.
-  op = lib.optional pkgs.stdenv.isDarwin pkgs._1password-cli;
-
   agentKey = pkgs.writeShellApplication {
     name = "agent-key";
+    # `op` comes from PATH, not from here: on NixOS it has to be the system's
+    # setgid wrapper for the desktop app to unlock it
     runtimeInputs = [
       pkgs.openssh
       pkgs.jq
-    ]
-    ++ op;
+    ];
     text = ''
       state="${state}"
       export SSH_AUTH_SOCK="${socket}"

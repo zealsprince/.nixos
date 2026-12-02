@@ -133,7 +133,11 @@ let
     ]
     ++ lib.optional (
       inputs.upf.packages ? ${pkgs.stdenv.hostPlatform.system}
-    ) inputs.upf.packages.${pkgs.stdenv.hostPlatform.system}.default;
+    ) inputs.upf.packages.${pkgs.stdenv.hostPlatform.system}.default
+
+    # 1Password CLI. NixOS gets it from programs._1password instead, as the
+    # setgid wrapper the desktop app needs to unlock it, so this is Mac only.
+    ++ lib.optional pkgs.stdenv.isDarwin pkgs._1password-cli;
 in
 {
   /*
