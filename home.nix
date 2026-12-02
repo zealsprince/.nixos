@@ -123,7 +123,12 @@ in
 
     # Hivecom depot upload (script + keybinds)
     ./modules/home/depot.nix
+
+    # Time-boxed deploy keys an agent can push with while I'm away
+    ./modules/home/agent-key.nix
   ];
+
+  my.home.agentKey.enable = true;
 
   # ---------------------------------------------------------------------------
   # Hivecom depot upload
