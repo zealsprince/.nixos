@@ -90,16 +90,16 @@ in
   # RAM disk (tmpfs)
   # ===========================================================================
   #
-  # This creates a 2GiB tmpfs at /ramdisk.
+  # This creates a 4GiB tmpfs at /ramdisk. Programs can run from it: test
+  # builds and packaged renderers get exercised straight out of scratch space.
   fileSystems."/ramdisk" = {
     device = "tmpfs";
     fsType = "tmpfs";
     options = [
-      "size=2G"
+      "size=4G"
       "mode=1777"
       "nosuid"
       "nodev"
-      "noexec"
     ];
   };
 
