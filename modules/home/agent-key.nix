@@ -9,10 +9,12 @@
 # a key while it's locked, and it locks when I leave, so a push sits on its
 # prompt until I'm back.
 #
-# Before leaving I run `agent-key 6h`. It reads every 1Password SSH Key item
-# tagged `agent-push` (my unlock is the approval) and loads each one into a
-# separate ssh-agent that forgets it after the time I gave. `agent-push` then
-# pushes the current repo through that agent with that repo's key.
+# Before leaving I run `agent-key 6h`. It reads the 1Password SSH Key items
+# tagged `agent-push` (my unlock is the approval) and loads them into a
+# separate ssh-agent that forgets them after the time I gave. Run inside a
+# GitHub repo it loads only that repo's key. `agent-key 6h owner/repo` picks
+# one by name, and `agent-key 6h --all` loads every tagged key. `agent-push`
+# then pushes the current repo through that agent with that repo's key.
 #
 # Each item is a write deploy key for one GitHub repo, titled `owner/repo`.
 # GitHub allows a deploy key on one repo only, and stops at the first key it
@@ -26,6 +28,18 @@ let
   state = "${config.home.homeDirectory}/.local/state/agent-key";
   socket = "${state}/agent.sock";
 
+  # owner/repo of the current checkout's origin, empty outside a GitHub repo
+  originRepo = ''
+    origin_repo() {
+      local url
+      url=$(git remote get-url origin 2>/dev/null) || return 0
+
+      case "$url" in
+        *github.com[:/]*) sed -E 's#^(ssh://)?git@github\.com[:/]##; s#^https://github\.com/##; s#\.git$##' <<<"$url" ;;
+      esac
+    }
+  '';
+
   agentKey = pkgs.writeShellApplication {
     name = "agent-key";
     # `op` comes from PATH, not from here: on NixOS it has to be the system's
@@ -33,15 +47,18 @@ let
     runtimeInputs = [
       pkgs.openssh
       pkgs.jq
+      pkgs.git
     ];
     text = ''
       state="${state}"
       export SSH_AUTH_SOCK="${socket}"
 
       usage() {
-        echo "usage: agent-key <duration, e.g. 6h> | status | off" >&2
+        echo "usage: agent-key <duration, e.g. 6h> [owner/repo | --all] | status | off" >&2
         exit 1
       }
+
+      ${originRepo}
 
       # ssh-add exits 2 when nothing is listening on the socket
       running() {
@@ -50,7 +67,7 @@ let
         [ "$code" -ne 2 ]
       }
 
-      [ $# -eq 1 ] || usage
+      [ $# -ge 1 ] && [ $# -le 2 ] || usage
 
       case "$1" in
         status)
@@ -78,6 +95,13 @@ let
 
       duration="$1"
 
+      # Which key: the one named, else the repo I'm standing in, else all of them
+      case "''${2:-}" in
+        --all) only="" ;;
+        "") only=$(origin_repo) ;;
+        *) only="$2" ;;
+      esac
+
       mkdir -p "$state"
       chmod 700 "$state"
 
@@ -88,8 +112,13 @@ let
 
       items=$(op item list --categories "SSH Key" --tags "${cfg.tag}" --format json)
 
+      # GitHub names are case-insensitive, so the match is too
+      if [ -n "$only" ]; then
+        items=$(jq --arg only "$only" '[.[] | select((.title | ascii_downcase) == ($only | ascii_downcase))]' <<<"$items")
+      fi
+
       if [ "$(jq length <<<"$items")" -eq 0 ]; then
-        echo "agent-key: no SSH Key items tagged ${cfg.tag}" >&2
+        echo "agent-key: no SSH Key item tagged ${cfg.tag}''${only:+ titled $only}" >&2
         exit 1
       fi
 
@@ -107,10 +136,20 @@ let
 
   agentPush = pkgs.writeShellApplication {
     name = "agent-push";
-    runtimeInputs = [ pkgs.openssh ];
+    runtimeInputs = [
+      pkgs.openssh
+      pkgs.git
+    ];
     text = ''
-      url=$(git remote get-url origin)
-      repo=$(sed -E 's#^(ssh://)?git@github\.com[:/]##; s#\.git$##' <<<"$url")
+      ${originRepo}
+
+      repo=$(origin_repo)
+
+      if [ -z "$repo" ]; then
+        echo "agent-push: origin isn't a GitHub repo" >&2
+        exit 1
+      fi
+
       key="${state}/''${repo//\//__}.pub"
 
       if [ ! -f "$key" ] || ! SSH_AUTH_SOCK="${socket}" ssh-add -T "$key" 2>/dev/null; then
