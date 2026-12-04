@@ -249,6 +249,7 @@ in
         pkgs-unstable.zed-editor-fhs
         bruno
         pkgs-unstable.vscode
+        pkgs-unstable.opencode-desktop
         firefox
         firefox-devedition
         ungoogled-chromium
