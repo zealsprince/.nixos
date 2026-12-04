@@ -101,6 +101,7 @@ let
       # Cloud CLIs
       awscli2
       terraform
+      pkgs-unstable.flyctl
       floci
 
       # Languages that come with global packages
