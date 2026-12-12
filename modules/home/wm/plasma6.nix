@@ -15,6 +15,39 @@ let
     cmakeFlags = (old.cmakeFlags or [ ]) ++ [ "-DUSE_DBUS_MENU=0" ];
   });
 
+  # Deskflow captures the keyboard and pointer through the portal. A system
+  # switch stops xdg-desktop-portal while that capture is open, and the new
+  # portal doesn't know the session, so KWin keeps the capture with nobody
+  # left to release it. The next time the pointer crosses a screen edge all
+  # input is gone. This drops every capture KWin holds.
+  #
+  # With no keyboard to type it: Meta+Shift+Esc is KWin's own "Disable Active
+  # Input Capture".
+  freeInput = pkgs.writeShellApplication {
+    name = "free-input";
+    runtimeInputs = [
+      pkgs.systemd
+      pkgs.gnugrep
+    ];
+    text = ''
+      manager=/org/kde/KWin/EIS/InputCapture
+      captures=$(busctl --user tree --list org.kde.KWin 2>/dev/null | grep "^$manager/" || true)
+
+      if [ -z "$captures" ]; then
+        echo "free-input: KWin holds no input capture"
+        exit 0
+      fi
+
+      for capture in $captures; do
+        busctl --user call org.kde.KWin "$capture" org.kde.KWin.EIS.InputCapture release '(dd)b' 0 0 false || true
+        busctl --user call org.kde.KWin "$capture" org.kde.KWin.EIS.InputCapture disable || true
+        busctl --user call org.kde.KWin "$manager" org.kde.KWin.EIS.InputCaptureManager removeInputCapture o "$capture" || true
+
+        echo "free-input: released $capture"
+      done
+    '';
+  };
+
   # Dolphin servicemenu helper: opens the selected file/folder on dropbox.com,
   # by mapping the local path under Maestral's configured Dropbox root.
   #
@@ -779,6 +812,19 @@ in
           name = "Deskflow";
           exec = "${pkgs.deskflow}/bin/deskflow";
         };
+
+        # Deskflow stops before the portal it captures through does, so its
+        # session closes while the portal can still close it. Whatever KWin
+        # still holds after that is dropped. Deskflow stays stopped after a
+        # switch: start it again from the menu.
+        ".config/systemd/user/app-org.deskflow.deskflow@autostart.service.d/portal.conf".text = ''
+          [Unit]
+          PartOf=xdg-desktop-portal.service
+          After=xdg-desktop-portal.service
+
+          [Service]
+          ExecStopPost=${freeInput}/bin/free-input
+        '';
       })
 
     ];
@@ -786,6 +832,8 @@ in
     # -------------------------------------------------------------------------
     # Activation: write KDE config + global shortcuts
     # -------------------------------------------------------------------------
+    home.packages = lib.mkIf (cfg.autostart.enable && cfg.autostart.deskflow.enable) [ freeInput ];
+
     systemd.user.services.flexDesignerWatchdog =
       lib.mkIf (cfg.autostart.enable && cfg.autostart.flexDesigner.enable)
         {
