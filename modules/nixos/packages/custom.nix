@@ -20,6 +20,11 @@ let
   gamemaker-beta = pkgs.callPackage ../../../pkgs/gamemaker-beta { };
   invoke-ai = pkgs.callPackage ../../../pkgs/invoke-ai { };
   steam-runtime-scout-sdk = pkgs.callPackage ../../../pkgs/steam-runtime-scout-sdk { };
+
+  # The engine itself is extracted by hand onto the Strike mount.
+  unreal-engine = pkgs.callPackage ../../../pkgs/unreal-engine {
+    ueRoot = "/mnt/Strike/Unreal Engine";
+  };
 in
 {
   environment.systemPackages = [
@@ -27,6 +32,7 @@ in
     flex-designer
     gamemaker-beta
     invoke-ai
+    unreal-engine
 
     # FlexDesigner runtime deps (per upstream "apt-get install ..."):
     # - python3-pyaudio -> Python + PyAudio

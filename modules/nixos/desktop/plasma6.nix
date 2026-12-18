@@ -141,7 +141,8 @@ in
               matches = [
                 {
                   "device.name" = "~bluez_card.*";
-                  "device.description" = "~.*(?i)momentum 4.*";
+                  # PipeWire matches with POSIX ERE, which has no (?i) flag.
+                  "device.description" = "~.*[Mm][Oo][Mm][Ee][Nn][Tt][Uu][Mm] 4.*";
                 }
               ];
               actions = {

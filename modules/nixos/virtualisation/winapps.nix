@@ -332,6 +332,13 @@ in
       };
     };
 
+    # The libvirtd module puts cloud-hypervisor on virtchd's path whether or not
+    # anything uses the cloud-hypervisor driver, and 53.1 is flagged insecure
+    # (GHSA-v7p5-939x-236r). The VMs here run on QEMU, so drop it rather than
+    # permit it. This also drops the default service path, which virtchd has no
+    # use for without its hypervisor.
+    systemd.services.virtchd.path = lib.mkForce [ ];
+
     programs.virt-manager.enable = true;
 
     environment.systemPackages = [
