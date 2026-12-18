@@ -119,6 +119,16 @@ in
       '';
     };
 
+    codexAcpPackage = lib.mkOption {
+      type = lib.types.str;
+      default = "@agentclientprotocol/codex-acp@2.16.1";
+      description = ''
+        npm package (pinned) for the Codex ACP adapter used by the Zed
+        agent_servers. Pinned into the Zed settings.json the same way as
+        acpPackage.
+      '';
+    };
+
     zedSettingsFile = lib.mkOption {
       type = lib.types.str;
       default = "${config.home.homeDirectory}/.config/zed/settings.json";
@@ -229,23 +239,25 @@ in
         done
       fi
 
-      # 5. Pin the Claude ACP adapter package in the Zed settings.json. This is
-      #    independent of the .ai.md checkout: the dotfiles seed owns the
-      #    agent_servers structure, ai.nix owns just the adapter identity.
-      #    Rewrites the legacy adapter and any other-versioned new adapter to
-      #    the pinned value. Idempotent.
+      # 5. Pin the Claude and Codex ACP adapter packages in the Zed
+      #    settings.json. This is independent of the .ai.md checkout: the
+      #    dotfiles seed owns the agent_servers structure, ai.nix owns just
+      #    the adapter identity. Rewrites the legacy adapters and any
+      #    other-versioned new adapter to the pinned value. Idempotent.
       zed_settings="${cfg.zedSettingsFile}"
       acp_pkg="${cfg.acpPackage}"
+      codex_acp_pkg="${cfg.codexAcpPackage}"
       if [ -f "$zed_settings" ]; then
-        if grep -q '@zed-industries/claude-code-acp\|@agentclientprotocol/claude-agent-acp' "$zed_settings"; then
+        if grep -q 'claude-code-acp\|claude-agent-acp\|codex-acp' "$zed_settings"; then
           tmp=$(mktemp)
           sed -E \
             -e "s#@zed-industries/claude-code-acp(@[^\"]*)?#$acp_pkg#g" \
             -e "s#@agentclientprotocol/claude-agent-acp(@[^\"]*)?#$acp_pkg#g" \
+            -e "s#@(zed-industries|agentclientprotocol)/codex-acp(@[^\"]*)?#$codex_acp_pkg#g" \
             "$zed_settings" > "$tmp"
           if ! cmp -s "$zed_settings" "$tmp"; then
             cp "$tmp" "$zed_settings"
-            echo ".ai.md: pinned Zed ACP adapter to $acp_pkg in $zed_settings"
+            echo ".ai.md: pinned Zed ACP adapters to $acp_pkg and $codex_acp_pkg in $zed_settings"
           fi
           rm -f "$tmp"
         fi

@@ -132,6 +132,7 @@ let
       # because nix-ld is enabled. Reinstall: curl -fsSL https://claude.ai/install.sh | bash
       claude-monitor
       pkgs-unstable.opencode
+      pkgs-unstable.codex
     ]
     ++ lib.optional (
       inputs.upf.packages ? ${pkgs.stdenv.hostPlatform.system}
