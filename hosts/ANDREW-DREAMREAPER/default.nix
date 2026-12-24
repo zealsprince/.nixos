@@ -128,6 +128,19 @@ in
       });
       zen-browser = inputs.zen-browser.packages.${prev.stdenv.hostPlatform.system}.zen-browser;
 
+      # gsr only re-opens a portal stream that sits paused for 3s. When the
+      # monitors drop out on unlock, the stream goes paused -> error in the
+      # same instant, so it never restarts and the replay buffer keeps the
+      # last frame (the lock screen) forever. Count error as paused so the
+      # restart path picks it up.
+      gpu-screen-recorder = prev.gpu-screen-recorder.overrideAttrs (old: {
+        postPatch = (old.postPatch or "") + ''
+          substituteInPlace src/pipewire_video.c \
+            --replace-fail 'if(new_state == PW_STREAM_STATE_PAUSED) {' \
+                           'if(new_state == PW_STREAM_STATE_PAUSED || new_state == PW_STREAM_STATE_ERROR) {'
+        '';
+      });
+
       # Broken on the current 26.05 rev. See the nixpkgs-msitools input.
       msitools = inputs.nixpkgs-msitools.legacyPackages.${prev.stdenv.hostPlatform.system}.msitools;
     })
