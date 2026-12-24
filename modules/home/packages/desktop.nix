@@ -290,7 +290,7 @@ in
         hexchat
         halloy
         pkgs-unstable.ferdium
-        discord
+        pkgs-unstable.discord
         pkgs-unstable.signal-desktop
         pkgs-unstable.element-desktop
         teamspeak3

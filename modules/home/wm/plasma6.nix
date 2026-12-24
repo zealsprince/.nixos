@@ -737,7 +737,7 @@ in
       (lib.mkIf (cfg.autostart.enable && cfg.autostart.discord.enable) {
         ".config/autostart/discord.desktop".text = mkAutostartDesktop {
           name = "Discord";
-          exec = "${pkgs.discord}/bin/discord --start-minimized --enable-blink-features=MiddleClickAutoscroll";
+          exec = "${pkgs-unstable.discord}/bin/discord --start-minimized --enable-blink-features=MiddleClickAutoscroll";
         };
       })
 
