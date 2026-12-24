@@ -219,6 +219,20 @@
           overlays = [
             inputs.nur.overlays.default
             (final: prev: {
+              # TestVersionWithoutHostname runs sandbox-exec, and macOS won't
+              # nest it inside the Nix build sandbox. Go keeps only the last
+              # -skip, so upstream's skip is folded into this one.
+              flyctl =
+                if prev.stdenv.hostPlatform.isDarwin then
+                  prev.flyctl.overrideAttrs (old: {
+                    checkFlags = [
+                      "-skip=^(TestSetupGitHubActionsToken|TestVersionWithoutHostname)$"
+                    ];
+                  })
+                else
+                  prev.flyctl;
+            })
+            (final: prev: {
               inetutils =
                 if prev.stdenv.hostPlatform.isDarwin then
                   prev.inetutils.overrideAttrs (old: {
