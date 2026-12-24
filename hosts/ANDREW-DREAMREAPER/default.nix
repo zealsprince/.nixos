@@ -150,6 +150,7 @@ in
   my.services.opensnitch = {
     enable = true;
     monitorMethod = "ebpf";
+    agentUser = "zealsprince";
   };
   my.services.mullvad = {
     enable = true;
